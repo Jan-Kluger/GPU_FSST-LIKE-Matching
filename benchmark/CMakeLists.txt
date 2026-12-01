@@ -12,9 +12,8 @@ foreach(bench_name measure_singlethreaded measure_multithreaded measure_decoding
     )
 
     target_link_libraries(${bench_name}
-            PRIVATE core_extended
+            PRIVATE core_base
             PRIVATE Threads::Threads
-            PRIVATE PkgConfig::VECTORSCAN
             PRIVATE ${llvm_libs}
             PRIVATE nlohmann_json::nlohmann_json
     )

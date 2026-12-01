@@ -11,7 +11,7 @@
 #include "like_pattern_automaton.hpp"
 #include "codegen/codegen.hpp"
 #include "hybrid_string_search.hpp"
-#include "vectorscan.hpp"
+// #include "vectorscan.hpp"  // Vectorscan removed in this fork
 #include "codegen/cppcodegen.hpp"
 #include "codegen/llvmcodegen.hpp"
 
@@ -107,7 +107,8 @@ std::unique_ptr<HSSDecodedMatcher<useSIMD>> createHSS(const std::span<const uint
     return HSSDecodedMatcherFactory::buildMatcher<useSIMD>(pattern);
 }
 
-VectorScanMatcher createVS(const std::span<const uint8_t>& pattern) {
-    return VectorScanMatcher{pattern};
-}
+// Vectorscan removed in this fork
+// VectorScanMatcher createVS(const std::span<const uint8_t>& pattern) {
+//     return VectorScanMatcher{pattern};
+// }
 #endif //FSST_UTILS_H

@@ -28,17 +28,64 @@ The project is organized into several key directories:
 ### Prerequisites
 
 *   CMake (3.5+)
-*   LLVM16 (for LLVM codegen backend)
-*   Vectorscan / Hyperscan (for hybrid search support)
-*   C++20 compatible compiler
+*   LLVM 16 (for the LLVM codegen backend; required for all executables)
+*   C++20 compatible compiler (clang recommended)
+*   git (CMake fetches fmt, fsst, googletest and nlohmann/json at configure time)
+
+> **Note:** This fork has Vectorscan / Hyperscan removed. The Vectorscan matcher, its decode tests and the `VectorScan` benchmark option are commented out, and CMake no longer looks for `libhs`. Tests and benchmarks are always built.
 
 ### Build Instructions
 
 ```bash
 mkdir build && cd build
-cmake ..
+cmake .. -DLLVM_DIR=/path/to/llvm-16/lib/cmake/llvm
 make -j$(nproc)
 ```
+
+If LLVM 16 is installed at `/usr/lib/llvm-16` (Ubuntu's `llvm-16-dev`), `-DLLVM_DIR` can be omitted.
+
+On macOS, use Homebrew's `llvm@16` (`-DLLVM_DIR=/opt/homebrew/opt/llvm@16/lib/cmake/llvm`) and build only `tester` and `server`. The benchmarks use `MAP_POPULATE` and only compile on Linux.
+
+### Running Tests
+
+The tests open their data with relative paths (`../../data/...`), so run them from `build/test`:
+
+```bash
+cd build/test
+./tester
+./tester --gtest_filter='DpacMiddle*'   # run a subset
+```
+
+### Building on a Server without sudo
+
+Everything can be installed into the home directory. Example setup: no system cmake, make or git, and a GCC 15 libstdc++.
+
+1. **Tools:** download the CMake and Ninja release binaries into `~/opt`. GNU make can be built from source with its `./build.sh` bootstrap script, then copy the `make` binary into `~/opt/bin`. Add both to `PATH` in `~/.profile`.
+2. **LLVM 16:** build it from the `llvmorg-16.0.6` release tarball. Only the `llvm` subproject is needed. Use `NVPTX` as an additional target for GPU codegen:
+   ```bash
+   cmake -S llvm-project-16.0.6.src/llvm -B llvm-build -G Ninja \
+     -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+     -DCMAKE_CXX_FLAGS="-include cstdint" \
+     -DCMAKE_INSTALL_PREFIX=$HOME/opt/llvm-16 -DLLVM_TARGETS_TO_BUILD="X86;NVPTX" \
+     -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+     -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_LIBXML2=OFF
+   ninja -C llvm-build install
+   ```
+   `-include cstdint` is needed because LLVM 16's headers don't include `<cstdint>` themselves. Newer libstdc++ versions (GCC 13+) no longer include it implicitly.
+3. **Dependencies without git:** copy the sources from an existing `build/_deps/*-src` and point CMake at them:
+   ```bash
+   cmake .. -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+     -DCMAKE_CXX_FLAGS="-include cstdint" \
+     -DLLVM_DIR=$HOME/opt/llvm-16/lib/cmake/llvm \
+     -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+     -DFETCHCONTENT_SOURCE_DIR_FMT=$HOME/deps/fmt-src \
+     -DFETCHCONTENT_SOURCE_DIR_FSST_EXTERNAL=$HOME/deps/fsst_external-src \
+     -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=$HOME/deps/googletest-src \
+     -DFETCHCONTENT_SOURCE_DIR_JSON=$HOME/deps/json-src
+   make -j$(nproc) server tester measure_singlethreaded measure_multithreaded measure_decoding
+   ```
+
+Building only these explicit targets skips `fsst12` from the fsst dependency. `fsst12` fails to compile with recent checkouts of the fsst `master` branch.
 
 ### Drawing Automata or Compressing Files
 
@@ -61,7 +108,7 @@ After starting the server, open up `index.html` in a browser. You must provide t
 * **Compress File Path**: If you want to generate a symbol table for a custom dataset, enter the path relative to the main folder of the repository. The format of the file is: one string entry per line.
 
 ### Running Benchmarks
-Once the datasets have been installed, you can run the benchmark scripts by running the following commands:
+Once the datasets have been installed, you can run the benchmark scripts with the following commands (Linux only):
 ```bash
 cd benchmark
 ./run_benchmarks.sh

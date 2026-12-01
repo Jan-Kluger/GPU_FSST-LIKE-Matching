@@ -40,10 +40,9 @@ target_link_options(tester PRIVATE
 
 target_link_libraries(tester
         PRIVATE
-        core_extended
+        core_base
         gtest_main
         gmock
-        PkgConfig::VECTORSCAN
         ${llvm_libs}
 )
 

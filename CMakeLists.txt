@@ -43,10 +43,11 @@ endif()
 target_include_directories(fsst INTERFACE "${FSST_INCLUDE_DIR}")
 
 
-find_package(PkgConfig)
-if(PKG_CONFIG_FOUND)
-    pkg_check_modules(VECTORSCAN IMPORTED_TARGET libhs)
-endif()
+# Vectorscan removed in this fork (not needed, avoids a non-sudo dependency on the server)
+# find_package(PkgConfig)
+# if(PKG_CONFIG_FOUND)
+#     pkg_check_modules(VECTORSCAN IMPORTED_TARGET libhs)
+# endif()
 
 # LLVM's config only accepts a request whose major.minor matches, e.g. 21.1 for 21.1.8
 set(LLVM_REQUIRED_VERSION 16 CACHE STRING "LLVM version to build against (major.minor)")
@@ -80,19 +81,17 @@ if(LLVM_FOUND)
     target_compile_definitions(core_base PUBLIC ${LLVM_DEFINITIONS})
     add_subdirectory(fa-drawing)
 
-    if(VECTORSCAN_FOUND)
-        message(STATUS "Vectorscan found. Enabling extended features.")
-        add_library(core_extended STATIC
-                src/vectorscan.cpp
-        )
-        target_link_libraries(core_extended PUBLIC core_base PkgConfig::VECTORSCAN)
+    # Vectorscan removed in this fork
+    # if(VECTORSCAN_FOUND)
+    #     message(STATUS "Vectorscan found. Enabling extended features.")
+    #     add_library(core_extended STATIC
+    #             src/vectorscan.cpp
+    #     )
+    #     target_link_libraries(core_extended PUBLIC core_base PkgConfig::VECTORSCAN)
+    # endif()
 
-
-        add_subdirectory(benchmark)
-        add_subdirectory(test)
-    else()
-        message(STATUS "Vectorscan not found. Benchmarks and tests will be unavailable")
-    endif()
+    add_subdirectory(benchmark)
+    add_subdirectory(test)
 else()
     message(WARNING "LLVM ${LLVM_REQUIRED_VERSION} not found. All executables are unavailable.")
 endif()

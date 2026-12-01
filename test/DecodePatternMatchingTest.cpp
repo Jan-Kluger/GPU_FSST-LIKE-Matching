@@ -8,7 +8,7 @@
 #include <gtest/gtest.h>
 
 #include "hybrid_string_search.hpp"
-#include "vectorscan.hpp"
+// #include "vectorscan.hpp"  // Vectorscan removed in this fork
 
 namespace test {
     template <bool enableSSE>
@@ -16,18 +16,18 @@ namespace test {
         return HSSDecodedMatcherFactory::buildMatcher<enableSSE>(bytes);
     }
 
-    VectorScanMatcher constructVectorScanMatcher(const std::span<const uint8_t>& bytes) {
-        return VectorScanMatcher(bytes);
-    }
+    // VectorScanMatcher constructVectorScanMatcher(const std::span<const uint8_t>& bytes) {
+        // return VectorScanMatcher(bytes);
+    // }
 
     template <bool enableSSE>
     bool matchHybridStringSearch(const std::unique_ptr<HSSDecodedMatcher<enableSSE>>& matcher, const std::basic_string<uint8_t>& decodedString) {
         return matcher->matchDecoded(decodedString.data(), decodedString.size());
     }
 
-    bool matchVectorScan(const VectorScanMatcher& matcher, const std::basic_string<uint8_t>& decodedString) {
-        return matcher.matches(std::span<const uint8_t>(decodedString.data(), decodedString.size()));
-    }
+    // bool matchVectorScan(const VectorScanMatcher& matcher, const std::basic_string<uint8_t>& decodedString) {
+        // return matcher.matches(std::span<const uint8_t>(decodedString.data(), decodedString.size()));
+    // }
 
 
     template <auto ConstructMatcher, auto Match>
@@ -85,11 +85,11 @@ namespace test {
         );
     }
 
-    TEST(DecodePatternMatchTest, TestFirstnamePatternsVectorScanSearch) {
-        testTemplate<constructVectorScanMatcher, matchVectorScan>(
-            firstnameTestData, firstnameUncompressedDataset, firstnameCompressedDataset, firstnameSymTable
-        );
-    }
+    // TEST(DecodePatternMatchTest, TestFirstnamePatternsVectorScanSearch) {
+        // testTemplate<constructVectorScanMatcher, matchVectorScan>(
+            // firstnameTestData, firstnameUncompressedDataset, firstnameCompressedDataset, firstnameSymTable
+        // );
+    // }
 
     const char* hamletTestData = "../../data/test_data/FullPatternMatchTestTestHamletPatterns";
     const char* hamletUncompressedDataset = "../../data/hamlet/uncompressed";
@@ -108,11 +108,11 @@ namespace test {
         );
     }
 
-    TEST(DecodePatternMatchTest, TestHamletPatternsVectorScanSearch) {
-        testTemplate<constructVectorScanMatcher, matchVectorScan>(
-            hamletTestData, hamletUncompressedDataset, hamletCompressedDataset, hamletSymTable
-        );
-    }
+    // TEST(DecodePatternMatchTest, TestHamletPatternsVectorScanSearch) {
+        // testTemplate<constructVectorScanMatcher, matchVectorScan>(
+            // hamletTestData, hamletUncompressedDataset, hamletCompressedDataset, hamletSymTable
+        // );
+    // }
 
     const char* l_commentTestData = "../../data/test_data/FullPatternMatchTestTestL_commentPatterns";
     const char* l_commentUncompressedDataset = "../../data/l_comment/uncompressed";
@@ -131,11 +131,11 @@ namespace test {
         );
     }
 
-    TEST(DecodePatternMatchTest, TestL_commentPatternsVectorScanSearch) {
-        testTemplate<constructVectorScanMatcher, matchVectorScan>(
-            l_commentTestData, l_commentUncompressedDataset, l_commentCompressedDataset, l_commentSymTable
-        );
-    }
+    // TEST(DecodePatternMatchTest, TestL_commentPatternsVectorScanSearch) {
+        // testTemplate<constructVectorScanMatcher, matchVectorScan>(
+            // l_commentTestData, l_commentUncompressedDataset, l_commentCompressedDataset, l_commentSymTable
+        // );
+    // }
 
     const char* ps_commentTestData = "../../data/test_data/FullPatternMatchTestTestPs_commentPatterns";
     const char* ps_commentUncompressedDataset = "../../data/ps_comment/uncompressed";
@@ -154,11 +154,11 @@ namespace test {
         );
     }
 
-    TEST(DecodePatternMatchTest, TestPs_commentPatternsVectorScanSearch) {
-        testTemplate<constructVectorScanMatcher, matchVectorScan>(
-            ps_commentTestData, ps_commentUncompressedDataset, ps_commentCompressedDataset, ps_commentSymTable
-        );
-    }
+    // TEST(DecodePatternMatchTest, TestPs_commentPatternsVectorScanSearch) {
+        // testTemplate<constructVectorScanMatcher, matchVectorScan>(
+            // ps_commentTestData, ps_commentUncompressedDataset, ps_commentCompressedDataset, ps_commentSymTable
+        // );
+    // }
 
     const char* chineseTestData = "../../data/test_data/FullPatternMatchTestTestChinesePatterns";
     const char* chineseUncompressedDataset = "../../data/chinese/uncompressed";
@@ -177,9 +177,9 @@ namespace test {
         );
     }
 
-    TEST(DecodePatternMatchTest, TestChinesePatternsVectorScanSearch) {
-        testTemplate<constructVectorScanMatcher, matchVectorScan>(
-            chineseTestData, chineseUncompressedDataset, chineseCompressedDataset, chineseSymTable
-        );
-    }
+    // TEST(DecodePatternMatchTest, TestChinesePatternsVectorScanSearch) {
+        // testTemplate<constructVectorScanMatcher, matchVectorScan>(
+            // chineseTestData, chineseUncompressedDataset, chineseCompressedDataset, chineseSymTable
+        // );
+    // }
 }

@@ -1,7 +1,9 @@
 #!/bin/bash
 
 datasets=("IMDB" "StackOverflow" "TPCH" "PublicBI")
-algorithms=("InMemory" "SSELLVMCompiled" "SSECppCompiled" "SSEDecoded" "VectorScan")
+# Vectorscan removed in this fork
+# algorithms=("InMemory" "SSELLVMCompiled" "SSECppCompiled" "SSEDecoded" "VectorScan")
+algorithms=("InMemory" "SSELLVMCompiled" "SSECppCompiled" "SSEDecoded")
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="$PROJECT_ROOT/build"

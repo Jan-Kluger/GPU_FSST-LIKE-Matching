@@ -103,22 +103,23 @@ BenchmarkResult benchmarkDecodingHybridStringSearch(const std::unique_ptr<file::
     return result;
 }
 
-BenchmarkResult benchmarkVectorScan(const std::unique_ptr<file::FileData> &fileData, const Encoder& encoder, const std::span<const uint8_t>& pattern) {
-    constexpr auto Run = [](const std::unique_ptr<file::FileData>& data, const VectorScanMatcher& matcher, const Encoder& encoder) {
-        Decoder decoder{encoder};
-        size_t count = 0;
-        std::basic_string<uint8_t> decodedString;
-        for (size_t i = 0; i < data->getNumElements(); ++i) {
-            std::span<const uint8_t> element = data->get(i);
-            decodedString = std::move(decoder.decode(element.size(), element.data()));
-            if (matcher.matches(std::span<const uint8_t>(decodedString.data(), decodedString.size())))
-                ++count;
-        }
-        return count;
-    };
-    BenchmarkResult result = benchmarkDecodingApproach<createVS, Run>(fileData, encoder, pattern);
-    return result;
-}
+// Vectorscan removed in this fork
+// BenchmarkResult benchmarkVectorScan(const std::unique_ptr<file::FileData> &fileData, const Encoder& encoder, const std::span<const uint8_t>& pattern) {
+//     constexpr auto Run = [](const std::unique_ptr<file::FileData>& data, const VectorScanMatcher& matcher, const Encoder& encoder) {
+//         Decoder decoder{encoder};
+//         size_t count = 0;
+//         std::basic_string<uint8_t> decodedString;
+//         for (size_t i = 0; i < data->getNumElements(); ++i) {
+//             std::span<const uint8_t> element = data->get(i);
+//             decodedString = std::move(decoder.decode(element.size(), element.data()));
+//             if (matcher.matches(std::span<const uint8_t>(decodedString.data(), decodedString.size())))
+//                 ++count;
+//         }
+//         return count;
+//     };
+//     BenchmarkResult result = benchmarkDecodingApproach<createVS, Run>(fileData, encoder, pattern);
+//     return result;
+// }
 
 using BenchmarkFuncType = std::function<BenchmarkResult(const std::unique_ptr<file::FileData>&, const Encoder&, const std::span<const uint8_t>&)>;
 
@@ -131,7 +132,7 @@ BenchmarkFuncType getBenchmarkFunction(const std::string& name) {
         {"NoSSELLVMCompiled", benchmarkLLVMCompiled<false>},
         {"HSSDecoded", benchmarkDecodingHybridStringSearch<false>},
         {"SSEDecoded", benchmarkDecodingHybridStringSearch<true>},
-        {"VectorScan", benchmarkVectorScan}
+        // {"VectorScan", benchmarkVectorScan}  // Vectorscan removed in this fork
     };
 
     if (!benchmarkFunctions.contains(name)) {
@@ -313,7 +314,7 @@ void benchmarkPublicBI(const std::string& algorithm, const std::string& numUnder
 
 int main(int argc, char** argv) {
     if (argc < 5) {
-        throw std::runtime_error("Usage: ./measure_singlethreaded <dataset> (options: TPCH, StackOverflow, IMDB, PublicBI) <algorithm> (options: InMemory, SSECppCompiled, NoSSECppCompiled, SSELLVMCompiled, NoSSELLVMCompiled, HSSDecoded, SSEDecoded, VectorScan) <numUnderscores> (0, 1, >=2) <runNumber>");
+        throw std::runtime_error("Usage: ./measure_singlethreaded <dataset> (options: TPCH, StackOverflow, IMDB, PublicBI) <algorithm> (options: InMemory, SSECppCompiled, NoSSECppCompiled, SSELLVMCompiled, NoSSELLVMCompiled, HSSDecoded, SSEDecoded) <numUnderscores> (0, 1, >=2) <runNumber>");
     }
     const std::string jsonPath = "../benchmark/patterns.json";
     const std::string csvPath = "../benchmark/data";
