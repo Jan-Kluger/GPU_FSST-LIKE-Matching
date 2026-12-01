@@ -12,6 +12,7 @@ set(TEST_CC
         "MiddlePatternMatchingTest.cpp"
         "PfacMiddlePatternMatchingTest.cpp"
         "DpacMiddlePatternMatchingTest.cpp"
+        "PfacGpuMiddlePatternMatchingTest.cpp"
         "EndPatternMatchingTest.cpp"
         "EndPatternBuildingTest.cpp"
         "FullPatternMatchingTest.cpp"
@@ -41,6 +42,7 @@ target_link_options(tester PRIVATE
 target_link_libraries(tester
         PRIVATE
         core_base
+        core_gpu
         gtest_main
         gmock
         ${llvm_libs}

@@ -89,3 +89,20 @@ bool gpu::pfacWalk(const automata::parsing::AutomatonTable &table, const uint8_t
     }
     return pfacWalkDispatch<false>(table, str, len, start);
 }
+
+gpu::PfacTable gpu::makePfacTable(const automata::parsing::AutomatonTable &table) {
+    assert(table.N == 1); // only S0 carries a bitmap, as buildMiddleTable sets up
+    size_t numRows = table.error;
+    size_t bytes = (numRows << (8 + table.shift)) + kTransitionArraySize;
+    PfacTable result{};
+    result.table.assign(table.table, table.table + bytes);
+    result.levels.reserve(numRows);
+    for (size_t s = 0; s < numRows; ++s) {
+        assert(table.levels[s] <= UINT32_MAX);
+        result.levels.push_back(static_cast<uint32_t>(table.levels[s]));
+    }
+    result.error = static_cast<uint32_t>(table.error);
+    result.firstAccept = static_cast<uint32_t>(table.firstAccept);
+    result.shift = table.shift;
+    return result;
+}
