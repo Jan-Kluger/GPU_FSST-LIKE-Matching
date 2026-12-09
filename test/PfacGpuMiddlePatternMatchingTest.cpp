@@ -38,14 +38,16 @@ protected:
 
         gpu::PfacTable pfacTable = gpu::makePfacTable(table);
         for (gpu::Variant variant: {gpu::Variant::Global, gpu::Variant::Registers, gpu::Variant::RegistersMasked}) {
-            std::vector<uint8_t> got = gpu::pfacMatch(*column, pfacTable, variant);
-            ASSERT_EQ(got.size(), out->getNumElements());
-            for (size_t idx = 0; idx < got.size(); ++idx) {
-                std::span<const uint8_t> compressed = out->get(idx);
-                bool expected = sequentialMatch(refAut, compressed);
-                ASSERT_EQ(expected, got[idx] != 0) << fmt::format("pattern {} disagrees on string {} (encoded as {}) at index {}: sequential={}, gpu pfac ({}) = {}",
-                                                                  byteSpanToString(pattern), byteSpanToString(in->get(idx)), byteSpanToByteList(compressed), idx,
-                                                                  expected, gpu::variantName(variant), got[idx] != 0);
+            for (gpu::EscapeTiming timing: {gpu::EscapeTiming::OnAccept, gpu::EscapeTiming::First}) {
+                std::vector<uint8_t> got = gpu::pfacMatch(*column, pfacTable, variant, gpu::LaunchConfig{0, 256, timing});
+                ASSERT_EQ(got.size(), out->getNumElements());
+                for (size_t idx = 0; idx < got.size(); ++idx) {
+                    std::span<const uint8_t> compressed = out->get(idx);
+                    bool expected = sequentialMatch(refAut, compressed);
+                    ASSERT_EQ(expected, got[idx] != 0) << fmt::format("pattern {} disagrees on string {} (encoded as {}) at index {}: sequential={}, gpu pfac ({}, escape {}) = {}",
+                                                                      byteSpanToString(pattern), byteSpanToString(in->get(idx)), byteSpanToByteList(compressed), idx,
+                                                                      expected, gpu::variantName(variant), timing == gpu::EscapeTiming::First ? "first" : "on accept", got[idx] != 0);
+                }
             }
         }
     }
@@ -102,10 +104,12 @@ TEST_F(PfacGpuMiddlePatternMatchTest, TimeVariants) {
             ASSERT_EQ(large[i], small[i % small.size()]) << "pattern " << text << " at string " << i;
         }
 
-        for (const gpu::SweepPoint &point: gpu::pfacSweep(*big, pfacTable, blockCounts, 20)) {
-            fmt::print("TIMING pattern {} variant {} blocks {} threads {}: {:.4f} ms ({} bytes, {} strings, {} SMs)\n", text,
-                       gpu::variantName(point.variant), point.blocks, point.threadsPerBlock, point.meanMs,
-                       big->totalLength(), big->numStrings(), sms);
+        for (gpu::EscapeTiming timing: {gpu::EscapeTiming::OnAccept, gpu::EscapeTiming::First}) {
+            for (const gpu::SweepPoint &point: gpu::pfacSweep(*big, pfacTable, blockCounts, 20, 256, timing)) {
+                fmt::print("TIMING pattern {} variant {} escape {} blocks {} threads {}: {:.4f} ms ({} bytes, {} strings, {} SMs)\n", text,
+                           gpu::variantName(point.variant), timing == gpu::EscapeTiming::First ? "first" : "on-accept", point.blocks,
+                           point.threadsPerBlock, point.meanMs, big->totalLength(), big->numStrings(), sms);
+            }
         }
     }
 }

@@ -223,3 +223,35 @@ Profiling command, ready to run once counters are available. The test `PfacGpu*P
 cd ~/GPU_FSST-LIKE-Matching/build/test
 ~/opt/nsight-compute/ncu --set detailed -k regex:pfac -c 3 -f -o ~/prof/pfac_160 ./tester --gtest_filter="PfacGpu*ProfileOnce"
 ```
+
+## 6g. Escape-check timing: on accept vs first
+
+Two strategies for the 255-byte check (the byte before a start position):
+
+- **On accept:** a thread reads the byte before its start only when its walk reaches an accept state.
+- **First:** every thread that passes the S0 test reads the byte before its start first, and rejects early on 255.
+
+Both give identical results. Correctness: the symbols-as-patterns and 500 fuzzed-pattern tests pass for all three kernel variants, under both strategies, against the sequential reference.
+
+Implementation: `gpu::EscapeTiming` in `pfac.hpp`, a field of `LaunchConfig`. The three kernels take a `bool First` template flag. `First` adds an early check before the S0 test, and the on-accept check runs only when `First` is off.
+
+Timing, same 109,395,456-byte column, pattern `the`, mean of 20 runs, kernel only (`TimeVariants` test):
+
+| Blocks | Global, on accept | Global, first | Switch, on accept | Switch, first | Masked, on accept | Masked, first |
+|---|---|---|---|---|---|---|
+| 20 | 9.50 | 11.09 | 17.31 | 19.23 | 8.58 | 10.60 |
+| 40 | 5.35 | 6.03 | 9.12 | 10.31 | 4.69 | 5.56 |
+| 80 | 3.35 | 3.68 | 5.12 | 6.10 | 2.87 | 3.59 |
+| 160 | 2.51 | 2.85 | 3.50 | 4.01 | 2.40 | 2.68 |
+| 320 | 2.48 | 2.70 | 3.53 | 3.99 | 2.42 | 2.58 |
+| 0 (capped) | 2.03 | 2.53 | 3.63 | 4.32 | 1.75 | 2.50 |
+
+All times in ms.
+
+Reading:
+- On accept is faster for every kernel at every launch size.
+- Best points: masked on accept 1.75 ms, masked first 2.50 ms (about 43% slower), global on accept 2.03 ms, global first 2.53 ms (about 25% slower).
+- The cost of First is an extra read per surviving position. Most positions die at the S0 test, so the extra read happens for many positions that would otherwise have been cheap, and it's the difference we see.
+- Masked on accept stays the fastest combination.
+
+Caveat as elsewhere: one pattern, 20-run means, the capped 0-row, and the GTX 1080 only. The other two patterns and the RTX 5080 are still to run.

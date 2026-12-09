@@ -49,11 +49,11 @@ __device__ __forceinline__ uint64_t stringOf(const uint64_t *__restrict__ offset
 template <typename T, int Shift>
 __device__ __forceinline__ void finishStart(const uint8_t *__restrict__ data, const uint64_t *__restrict__ offsets, uint64_t n, uint64_t start,
                                             const uint8_t *__restrict__ table, const uint32_t *__restrict__ levels, uint32_t error,
-                                            uint32_t firstAccept, uint32_t *__restrict__ result) {
+                                            uint32_t firstAccept, uint32_t *__restrict__ result, bool checkOnAccept) {
     const uint64_t lo = stringOf(offsets, n, start);
     const uint64_t begin = offsets[lo];
     const uint32_t state = walk<T, Shift>(data, start, offsets[lo + 1], table, levels, error);
-    if (state >= firstAccept && (start == begin || data[start - 1] != kEscape)) {
+    if (state >= firstAccept && (!checkOnAccept || start == begin || data[start - 1] != kEscape)) {
         result[lo] = 1;
     }
 }
@@ -66,24 +66,29 @@ __device__ __forceinline__ void finishStart(const uint8_t *__restrict__ data, co
 // result[s] is only ever set to 1, so concurrent writers to the same string are harmless.
 //
 // Variant Global: the S0 bitmap is read from global memory for every byte.
-template <typename T, int Shift>
+template <typename T, int Shift, bool First>
 __global__ void pfacGlobalKernel(const uint8_t *__restrict__ data, const uint64_t *__restrict__ offsets, uint64_t n, uint64_t totalLen,
                                  const uint8_t *__restrict__ table, const uint32_t *__restrict__ levels, uint32_t error, uint32_t firstAccept,
                                  uint32_t *__restrict__ result) {
     const uint64_t stride = static_cast<uint64_t>(gridDim.x) * blockDim.x;
     for (uint64_t start = static_cast<uint64_t>(blockIdx.x) * blockDim.x + threadIdx.x; start < totalLen; start += stride) {
+        if constexpr (First) {
+            if (start > 0 && data[start - 1] == kEscape) {
+                continue; // escaped literal: this start is not a symbol code
+            }
+        }
         const uint8_t first = data[start];
         if (!((table[first >> 3] >> (first & 7)) & 1u)) {
             continue;
         }
-        finishStart<T, Shift>(data, offsets, n, start, table, levels, error, firstAccept, result);
+        finishStart<T, Shift>(data, offsets, n, start, table, levels, error, firstAccept, result, !First);
     }
 }
 
 // Variant Registers (switch): each thread copies the 256-bit S0 bitmap into eight registers once. Registers can't be
 // indexed at run time, so the word is picked with a switch on the top three bits. The switch compiles to branches,
 // which split a warp whose lanes hold different bytes.
-template <typename T, int Shift>
+template <typename T, int Shift, bool First>
 __global__ void pfacRegisterSwitchKernel(const uint8_t *__restrict__ data, const uint64_t *__restrict__ offsets, uint64_t n, uint64_t totalLen,
                                          const uint8_t *__restrict__ table, const uint32_t *__restrict__ levels, uint32_t error,
                                          uint32_t firstAccept, uint32_t *__restrict__ result) {
@@ -94,6 +99,11 @@ __global__ void pfacRegisterSwitchKernel(const uint8_t *__restrict__ data, const
 
     const uint64_t stride = static_cast<uint64_t>(gridDim.x) * blockDim.x;
     for (uint64_t start = static_cast<uint64_t>(blockIdx.x) * blockDim.x + threadIdx.x; start < totalLen; start += stride) {
+        if constexpr (First) {
+            if (start > 0 && data[start - 1] == kEscape) {
+                continue; // escaped literal: this start is not a symbol code
+            }
+        }
         const uint8_t first = data[start];
         uint32_t word;
         switch (first >> 5) {
@@ -109,13 +119,13 @@ __global__ void pfacRegisterSwitchKernel(const uint8_t *__restrict__ data, const
         if (!((word >> (first & 31)) & 1u)) {
             continue;
         }
-        finishStart<T, Shift>(data, offsets, n, start, table, levels, error, firstAccept, result);
+        finishStart<T, Shift>(data, offsets, n, start, table, levels, error, firstAccept, result, !First);
     }
 }
 
 // Variant RegistersMasked: same registers, but the word is picked with masks, so there are no branches.
 // Each register is ANDed with an all-ones or all-zeros mask derived from (sel == i), and the results are ORed.
-template <typename T, int Shift>
+template <typename T, int Shift, bool First>
 __global__ void pfacRegisterMaskedKernel(const uint8_t *__restrict__ data, const uint64_t *__restrict__ offsets, uint64_t n, uint64_t totalLen,
                                          const uint8_t *__restrict__ table, const uint32_t *__restrict__ levels, uint32_t error,
                                          uint32_t firstAccept, uint32_t *__restrict__ result) {
@@ -125,6 +135,11 @@ __global__ void pfacRegisterMaskedKernel(const uint8_t *__restrict__ data, const
 
     const uint64_t stride = static_cast<uint64_t>(gridDim.x) * blockDim.x;
     for (uint64_t start = static_cast<uint64_t>(blockIdx.x) * blockDim.x + threadIdx.x; start < totalLen; start += stride) {
+        if constexpr (First) {
+            if (start > 0 && data[start - 1] == kEscape) {
+                continue; // escaped literal: this start is not a symbol code
+            }
+        }
         const uint8_t first = data[start];
         const uint32_t sel = first >> 5;
         const uint32_t word = (r0 & (0u - (sel == 0))) | (r1 & (0u - (sel == 1))) | (r2 & (0u - (sel == 2))) | (r3 & (0u - (sel == 3))) |
@@ -132,7 +147,7 @@ __global__ void pfacRegisterMaskedKernel(const uint8_t *__restrict__ data, const
         if (!((word >> (first & 31)) & 1u)) {
             continue;
         }
-        finishStart<T, Shift>(data, offsets, n, start, table, levels, error, firstAccept, result);
+        finishStart<T, Shift>(data, offsets, n, start, table, levels, error, firstAccept, result, !First);
     }
 }
 
@@ -156,6 +171,23 @@ void launchKernel(Kernel kernel, unsigned blocks, unsigned threads, const uint8_
     }
 }
 
+// Picks the kernel for one escape-check mode. Each case is a separate instantiation: the escape code is compiled in or out.
+template <bool EscapeFirst, typename T, int Shift>
+void launchVariant(gpu::Variant variant, unsigned blocks, unsigned threads, const uint8_t *data, const uint64_t *offsets, size_t n, size_t totalLen,
+                   const uint8_t *table, const uint32_t *levels, const gpu::PfacTable &t, uint32_t *result, float *kernelMs) {
+    switch (variant) {
+    case gpu::Variant::Registers:
+        launchKernel(pfacRegisterSwitchKernel<T, Shift, EscapeFirst>, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
+        break;
+    case gpu::Variant::RegistersMasked:
+        launchKernel(pfacRegisterMaskedKernel<T, Shift, EscapeFirst>, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
+        break;
+    case gpu::Variant::Global:
+        launchKernel(pfacGlobalKernel<T, Shift, EscapeFirst>, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
+        break;
+    }
+}
+
 template <typename T, int Shift>
 void launch(gpu::Variant variant, const uint8_t *data, const uint64_t *offsets, size_t n, size_t totalLen, const uint8_t *table,
             const uint32_t *levels, const gpu::PfacTable &t, uint32_t *result, gpu::LaunchConfig config, float *kernelMs) {
@@ -165,12 +197,10 @@ void launch(gpu::Variant variant, const uint8_t *data, const uint64_t *offsets, 
         size_t perByte = (totalLen + threads - 1) / threads;
         blocks = static_cast<unsigned>(perByte == 0 ? 1 : (perByte > kMaxBlocks ? kMaxBlocks : perByte));
     }
-    if (variant == gpu::Variant::Registers) {
-        launchKernel(pfacRegisterSwitchKernel<T, Shift>, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
-    } else if (variant == gpu::Variant::RegistersMasked) {
-        launchKernel(pfacRegisterMaskedKernel<T, Shift>, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
+    if (config.escape == gpu::EscapeTiming::First) {
+        launchVariant<true, T, Shift>(variant, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
     } else {
-        launchKernel(pfacGlobalKernel<T, Shift>, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
+        launchVariant<false, T, Shift>(variant, blocks, threads, data, offsets, n, totalLen, table, levels, t, result, kernelMs);
     }
 }
 
@@ -255,11 +285,11 @@ unsigned gpu::smCount() {
 }
 
 std::vector<gpu::SweepPoint> gpu::pfacSweep(const DeviceColumn &column, const PfacTable &t, std::span<const unsigned> blockCounts, unsigned runs,
-                                            unsigned threadsPerBlock) {
+                                            unsigned threadsPerBlock, EscapeTiming escape) {
     std::vector<SweepPoint> points;
     for (Variant variant: {Variant::Global, Variant::Registers, Variant::RegistersMasked}) {
         for (unsigned blocks: blockCounts) {
-            LaunchConfig config{blocks, threadsPerBlock};
+            LaunchConfig config{blocks, threadsPerBlock, escape};
             pfacMatch(column, t, variant, config); // warm-up
             double total = 0;
             for (unsigned r = 0; r < runs; ++r) {
@@ -267,7 +297,7 @@ std::vector<gpu::SweepPoint> gpu::pfacSweep(const DeviceColumn &column, const Pf
                 pfacMatch(column, t, variant, config, &ms);
                 total += ms;
             }
-            points.push_back({variant, blocks, threadsPerBlock, runs == 0 ? 0.0 : total / runs});
+            points.push_back({variant, blocks, threadsPerBlock, runs == 0 ? 0.0 : total / runs, escape});
         }
     }
     return points;

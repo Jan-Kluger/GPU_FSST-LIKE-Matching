@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-09T13:09:39",
+  "host": "atkemper",
+  "gpu": "NVIDIA GeForce GTX 1080, 580.196.07, 6.1",
+  "remote_test_dir": "~/GPU_FSST-LIKE-Matching/build/test",
+  "local_commit": "62862202ecbb6da0303dbb1a62bf0060d90fbd86",
+  "local_working_tree_dirty": true,
+  "note": "The host builds from an rsync of the working tree, not from git; see local_working_tree_dirty.",
+  "pattern_argument": "the",
+  "timed_runs_per_point": 20,
+  "profile_requested": true,
+  "profile": {
+    "ok": false,
+    "reason": "unknown"
+  }
+}

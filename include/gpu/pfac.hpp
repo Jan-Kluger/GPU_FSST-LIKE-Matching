@@ -29,9 +29,17 @@ enum class Variant {
 
 // Launch shape. blocks == 0 means one thread per byte (capped at 65536 blocks), which is what the first kernel did.
 // Otherwise the grid has exactly `blocks` blocks of `threadsPerBlock` threads; the grid-stride loop covers the rest.
+// When the escape check runs. OnAccept: only threads that reach an accept state read the byte before their start.
+// First: every thread that passes the S0 test reads it before walking, and rejects early if it is 255.
+enum class EscapeTiming {
+    OnAccept,
+    First,
+};
+
 struct LaunchConfig {
     unsigned blocks = 0;
     unsigned threadsPerBlock = 256;
+    EscapeTiming escape = EscapeTiming::OnAccept;
 };
 
 // A column of compressed strings that stays on the GPU across many pattern launches.
@@ -72,11 +80,12 @@ struct SweepPoint {
     unsigned blocks;     // as passed in LaunchConfig; 0 is one thread per byte
     unsigned threadsPerBlock;
     double meanMs;       // kernel time, mean over the timed runs after one warm-up
+    EscapeTiming escape;
 };
 
 // Times every (variant, block count) pair. Each point gets one warm-up run and `runs` timed runs.
 std::vector<SweepPoint> pfacSweep(const DeviceColumn &column, const PfacTable &table, std::span<const unsigned> blockCounts, unsigned runs,
-                                  unsigned threadsPerBlock = 256);
+                                  unsigned threadsPerBlock = 256, EscapeTiming escape = EscapeTiming::OnAccept);
 } // namespace gpu
 
 #endif // FSST_LIKE_MATCHING_PFAC_HPP

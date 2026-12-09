@@ -1,0 +1,14 @@
+Note: Google Test filter = PfacGpu*ProfileOnce
+[==========] Running 1 test from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 1 test from PfacGpuMiddlePatternMatchTest
+==PROF== Connected to process 90481 (/home/yannick/GPU_FSST-LIKE-Matching/build/test/tester)
+[ RUN      ] PfacGpuMiddlePatternMatchTest.ProfileOnce
+==ERROR== ERR_NVGPUCTRPERM - The user does not have permission to access NVIDIA GPU Performance Counters on the target device 0. For instructions on enabling permissions and to get more information see https://developer.nvidia.com/ERR_NVGPUCTRPERM
+[       OK ] PfacGpuMiddlePatternMatchTest.ProfileOnce (1125 ms)
+[----------] 1 test from PfacGpuMiddlePatternMatchTest (1125 ms total)
+
+[----------] Global test environment tear-down
+[==========] 1 test from 1 test suite ran. (1358 ms total)
+[  PASSED  ] 1 test.
+==PROF== Disconnected from process 90481

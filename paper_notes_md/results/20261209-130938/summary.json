@@ -1,0 +1,26 @@
+{
+  "global/on-accept": {
+    "best_ms": 2.0352,
+    "best_blocks": 0
+  },
+  "global/first": {
+    "best_ms": 2.5409,
+    "best_blocks": 0
+  },
+  "registers-switch/on-accept": {
+    "best_ms": 3.5255,
+    "best_blocks": 160
+  },
+  "registers-switch/first": {
+    "best_ms": 4.0108,
+    "best_blocks": 320
+  },
+  "registers-masked/on-accept": {
+    "best_ms": 1.7596,
+    "best_blocks": 0
+  },
+  "registers-masked/first": {
+    "best_ms": 2.5082,
+    "best_blocks": 0
+  }
+}
